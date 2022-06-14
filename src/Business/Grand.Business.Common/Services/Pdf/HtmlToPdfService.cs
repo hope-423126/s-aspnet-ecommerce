@@ -5,33 +5,40 @@ using Grand.Domain.Media;
 using Grand.Domain.Orders;
 using Grand.Domain.Shipping;
 using Grand.SharedKernel.Extensions;
-using Wkhtmltopdf.NetCore;
+using HtmlRendererCore.PdfSharp;
 
 namespace Grand.Business.Common.Services.Pdf
 {
     /// <summary>
     /// Generate invoice, shipment as pdf (from html template to pdf)
     /// </summary>
-    public class WkPdfService : IPdfService
+    public class HtmlToPdfService : IPdfService
     {
         private const string _orderTemaplate = "~/Views/PdfTemplates/OrderPdfTemplate.cshtml";
         private const string _shipmentsTemaplate = "~/Views/PdfTemplates/ShipmentPdfTemplate.cshtml";
-        private const string _paginationFooter = "assets/pdf/pagination.html";
 
-        private readonly IGeneratePdf _generatePdf;
         private readonly IViewRenderService _viewRenderService;
         private readonly ILanguageService _languageService;
         private readonly IRepository<Download> _downloadRepository;
         private readonly IStoreFilesContext _storeFilesContext;
 
-        public WkPdfService(IGeneratePdf generatePdf, IViewRenderService viewRenderService, IRepository<Download> downloadRepository,
+        public HtmlToPdfService(IViewRenderService viewRenderService, IRepository<Download> downloadRepository,
             ILanguageService languageService, IStoreFilesContext storeFilesContext)
         {
-            _generatePdf = generatePdf;
             _viewRenderService = viewRenderService;
             _languageService = languageService;
             _downloadRepository = downloadRepository;
             _storeFilesContext = storeFilesContext;
+        }
+
+        protected PdfGenerateConfig PdfConfig()
+        {
+            var config = new PdfGenerateConfig {
+                PageSize = PdfSharpCore.PageSize.A4
+            };
+            config.SetMargins(20);
+            config.PageOrientation = PdfSharpCore.PageOrientation.Portrait;
+            return config;
         }
 
         public async Task PrintOrdersToPdf(Stream stream, IList<Order> orders, string languageId = "", string vendorId = "")
@@ -42,15 +49,9 @@ namespace Grand.Business.Common.Services.Pdf
             if (orders == null)
                 throw new ArgumentNullException(nameof(orders));
 
-            _generatePdf.SetConvertOptions(new ConvertOptions() {
-                PageSize = Wkhtmltopdf.NetCore.Options.Size.A4,
-                PageMargins = new Wkhtmltopdf.NetCore.Options.Margins() { Bottom = 10, Left = 10, Right = 10, Top = 10 },
-                FooterHtml = CommonPath.WebHostMapPath(_paginationFooter)
-            });
-
             var html = await _viewRenderService.RenderToStringAsync<(IList<Order>, string)>(_orderTemaplate, new(orders, vendorId));
-            var pdfBytes = _generatePdf.GetPDF(html);
-            stream.Write(pdfBytes);
+            var pdf = PdfGenerator.GeneratePdf(html, PdfConfig());
+            pdf.Save(stream);
         }
 
         public async Task<string> PrintOrderToPdf(Order order, string languageId, string vendorId = "")
@@ -90,16 +91,9 @@ namespace Grand.Business.Common.Services.Pdf
             if (lang == null)
                 throw new ArgumentException(string.Format("Cannot load language. ID={0}", languageId));
 
-            _generatePdf.SetConvertOptions(new ConvertOptions() {
-                PageSize = Wkhtmltopdf.NetCore.Options.Size.A4,
-                PageMargins = new Wkhtmltopdf.NetCore.Options.Margins() { Bottom = 10, Left = 10, Right = 10, Top = 10 },
-                FooterHtml = CommonPath.WebHostMapPath(_paginationFooter)
-            });
-
             var html = await _viewRenderService.RenderToStringAsync<IList<Shipment>>(_shipmentsTemaplate, shipments);
-            var pdfBytes = _generatePdf.GetPDF(html);
-            stream.Write(pdfBytes);
-
+            var pdf = PdfGenerator.GeneratePdf(html, PdfConfig());
+            pdf.Save(stream);
         }
 
         public async Task<string> SaveOrderToBinary(Order order, string languageId, string vendorId = "")

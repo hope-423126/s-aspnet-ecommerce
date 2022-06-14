@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 
-namespace Grand.Business.Common.Services.Pdf
+namespace Grand.Web.Common.ViewRender
 {
     /// <summary>
     /// Allow to get Rezor page content as string
