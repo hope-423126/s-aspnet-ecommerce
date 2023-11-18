@@ -8,7 +8,7 @@ namespace Grand.Business.Core.Utilities.Common.Security
     public static partial class StandardPermission
     {
         //admin area permissions
-        public static readonly Permission AccessAdminPanel = new Permission
+        public static readonly Permission ManageAccessAdminPanel = new Permission
         {
             Name = "Access admin",
             SystemName = PermissionSystemName.AccessAdminPanel,
