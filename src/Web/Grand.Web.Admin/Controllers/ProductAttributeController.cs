@@ -1,6 +1,5 @@
 ﻿using Grand.Business.Core.Extensions;
 using Grand.Business.Core.Interfaces.Catalog.Products;
-using Grand.Business.Core.Interfaces.Common.Directory;
 using Grand.Business.Core.Interfaces.Common.Localization;
 using Grand.Domain.Permissions;
 using Grand.Domain.Seo;
@@ -25,7 +24,6 @@ public class ProductAttributeController : BaseAdminController
         ILanguageService languageService,
         ITranslationService translationService,
         IContextAccessor contextAccessor,
-        IGroupService groupService,
         SeoSettings seoSettings)
     {
         _productService = productService;
@@ -33,7 +31,6 @@ public class ProductAttributeController : BaseAdminController
         _languageService = languageService;
         _translationService = translationService;
         _contextAccessor = contextAccessor;
-        _groupService = groupService;
         _seoSettings = seoSettings;
     }
 
@@ -46,7 +43,6 @@ public class ProductAttributeController : BaseAdminController
     private readonly ILanguageService _languageService;
     private readonly ITranslationService _translationService;
     private readonly IContextAccessor _contextAccessor;
-    private readonly IGroupService _groupService;
     private readonly SeoSettings _seoSettings;
 
     #endregion Fields
@@ -70,8 +66,7 @@ public class ProductAttributeController : BaseAdminController
     [HttpPost]
     public async Task<IActionResult> List(DataSourceRequest command)
     {
-        var productAttributes = await _productAttributeService
-            .GetAllProductAttributes(command.Page - 1, command.PageSize);
+        var productAttributes = await _productAttributeService.GetAllProductAttributes(pageIndex: command.Page - 1, pageSize: command.PageSize);
         var gridModel = new DataSourceResult {
             Data = productAttributes.Select(x => x.ToModel()),
             Total = productAttributes.TotalCount
@@ -102,8 +97,6 @@ public class ProductAttributeController : BaseAdminController
                 string.IsNullOrEmpty(productAttribute.SeName) ? productAttribute.Name : productAttribute.SeName,
                 _seoSettings.ConvertNonWesternChars, _seoSettings.AllowUnicodeCharsInUrls,
                 _seoSettings.SeoCharConversion);
-            if (await _groupService.IsStoreManager(_contextAccessor.WorkContext.CurrentCustomer))
-                model.Stores = [_contextAccessor.WorkContext.CurrentCustomer.StaffStoreId];
 
             await _productAttributeService.InsertProductAttribute(productAttribute);
 
@@ -154,8 +147,7 @@ public class ProductAttributeController : BaseAdminController
                 string.IsNullOrEmpty(productAttribute.SeName) ? productAttribute.Name : productAttribute.SeName,
                 _seoSettings.ConvertNonWesternChars, _seoSettings.AllowUnicodeCharsInUrls,
                 _seoSettings.SeoCharConversion);
-            if (await _groupService.IsStoreManager(_contextAccessor.WorkContext.CurrentCustomer))
-                model.Stores = [_contextAccessor.WorkContext.CurrentCustomer.StaffStoreId];
+
             await _productAttributeService.UpdateProductAttribute(productAttribute);
 
             Success(_translationService.GetResource("Admin.Catalog.Attributes.ProductAttributes.Updated"));
@@ -212,6 +204,7 @@ public class ProductAttributeController : BaseAdminController
     {
         var orders = await _productService.GetProductsByProductAttributeId(
             productAttributeId,
+            "",
             command.Page - 1,
             command.PageSize);
         var gridModel = new DataSourceResult {

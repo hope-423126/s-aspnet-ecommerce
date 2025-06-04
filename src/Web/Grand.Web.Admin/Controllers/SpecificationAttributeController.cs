@@ -1,6 +1,5 @@
 ﻿using Grand.Business.Core.Extensions;
 using Grand.Business.Core.Interfaces.Catalog.Products;
-using Grand.Business.Core.Interfaces.Common.Directory;
 using Grand.Business.Core.Interfaces.Common.Localization;
 using Grand.Domain.Permissions;
 using Grand.Domain.Seo;
@@ -24,7 +23,6 @@ public class SpecificationAttributeController : BaseAdminController
         ILanguageService languageService,
         ITranslationService translationService,
         IContextAccessor contextAccessor,
-        IGroupService groupService,
         IProductService productService,
         SeoSettings seoSettings)
     {
@@ -32,7 +30,6 @@ public class SpecificationAttributeController : BaseAdminController
         _languageService = languageService;
         _translationService = translationService;
         _contextAccessor = contextAccessor;
-        _groupService = groupService;
         _productService = productService;
         _seoSettings = seoSettings;
     }
@@ -52,10 +49,6 @@ public class SpecificationAttributeController : BaseAdminController
             throw new ArgumentException("No specification found with the specified id");
 
         var searchStoreId = string.Empty;
-
-        //limit for store manager
-        if (!string.IsNullOrEmpty(_contextAccessor.WorkContext.CurrentCustomer.StaffStoreId))
-            searchStoreId = _contextAccessor.WorkContext.CurrentCustomer.StaffStoreId;
 
         var specificationProducts = new List<SpecificationAttributeModel.UsedByProductModel>();
         var total = 0;
@@ -104,7 +97,6 @@ public class SpecificationAttributeController : BaseAdminController
     private readonly ILanguageService _languageService;
     private readonly ITranslationService _translationService;
     private readonly IContextAccessor _contextAccessor;
-    private readonly IGroupService _groupService;
     private readonly SeoSettings _seoSettings;
 
     #endregion Fields
@@ -126,8 +118,7 @@ public class SpecificationAttributeController : BaseAdminController
     [PermissionAuthorizeAction(PermissionActionName.List)]
     public async Task<IActionResult> List(DataSourceRequest command)
     {
-        var specificationAttributes = await _specificationAttributeService
-            .GetSpecificationAttributes(command.Page - 1, command.PageSize);
+        var specificationAttributes = await _specificationAttributeService.GetSpecificationAttributes(pageIndex: command.Page - 1, pageSize: command.PageSize);
         var gridModel = new DataSourceResult {
             Data = specificationAttributes.Select(x => x.ToModel()),
             Total = specificationAttributes.TotalCount
@@ -160,8 +151,7 @@ public class SpecificationAttributeController : BaseAdminController
                     ? specificationAttribute.Name
                     : specificationAttribute.SeName, _seoSettings.ConvertNonWesternChars,
                 _seoSettings.AllowUnicodeCharsInUrls, _seoSettings.SeoCharConversion);
-            if (await _groupService.IsStoreManager(_contextAccessor.WorkContext.CurrentCustomer))
-                model.Stores = [_contextAccessor.WorkContext.CurrentCustomer.StaffStoreId];
+
             await _specificationAttributeService.InsertSpecificationAttribute(specificationAttribute);
 
             Success(_translationService.GetResource("Admin.Catalog.Attributes.SpecificationAttributes.Added"));
@@ -211,8 +201,7 @@ public class SpecificationAttributeController : BaseAdminController
                     ? specificationAttribute.Name
                     : specificationAttribute.SeName, _seoSettings.ConvertNonWesternChars,
                 _seoSettings.AllowUnicodeCharsInUrls, _seoSettings.SeoCharConversion);
-            if (await _groupService.IsStoreManager(_contextAccessor.WorkContext.CurrentCustomer))
-                model.Stores = [_contextAccessor.WorkContext.CurrentCustomer.StaffStoreId];
+
             await _specificationAttributeService.UpdateSpecificationAttribute(specificationAttribute);
 
             Success(_translationService.GetResource("Admin.Catalog.Attributes.SpecificationAttributes.Updated"));
